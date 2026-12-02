@@ -23,6 +23,7 @@ const to = join(outDir, "POST.json");
 try {
   copyFileSync(from, to);
 } catch (err) {
-  console.error(`cannot publish POST.json from ${botDir}: ${(err as Error).message}`);
+  const msg = err && err.message ? err.message : String(err);
+  console.error(`cannot publish POST.json from ${botDir}: ${msg}`);
   process.exit(1);
 }
