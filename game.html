@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>One-Prompt Dodger</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0d0d17; }
+  body { display: flex; align-items: center; justify-content: center;
+         font-family: system-ui, sans-serif; color: #fff; }
+  #wrap { text-align: center; }
+  canvas { background: #16162a; border: 2px solid #c41c83; border-radius: 8px;
+           touch-action: none; }
+  #hud { margin-top: 8px; font-size: 18px; letter-spacing: 1px; }
+  #hint { font-size: 13px; opacity: 0.7; margin-top: 4px; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game" width="360" height="540"></canvas>
+  <div id="hud">SCORE <span id="score">0</span></div>
+  <div id="hint">move: mouse / touch / arrow keys — dodge the magenta blocks</div>
+</div>
+<script>
+"use strict";
+const cv = document.getElementById("game");
+const cx = cv.getContext("2d");
+const scoreEl = document.getElementById("score");
+
+const player = { x: 180, y: 480, w: 34, h: 14, speed: 6 };
+let blocks = [];
+let score = 0;
+let over = false;
+let keys = {};
+
+function spawnRow() {
+  const gapX = 20 + Math.random() * (cv.width - 120);
+  for (let x = 0; x < cv.width; x += 46) {
+    if (x + 40 < gapX || x > gapX + 80) {
+      blocks.push({ x: x + 3, y: -24, w: 40, h: 22, v: 2.4 + score * 0.02 });
+    }
+  }
+}
+
+function reset() {
+  blocks = [];
+  score = 0;
+  over = false;
+  player.x = 180;
+  scoreEl.textContent = "0";
+}
+
+cv.addEventListener("mousemove", (e) => {
+  const r = cv.getBoundingClientRect();
+  player.x = (e.clientX - r.left) * (cv.width / r.width);
+});
+cv.addEventListener("touchmove", (e) => {
+  const r = cv.getBoundingClientRect();
+  player.x = (e.touches[0].clientX - r.left) * (cv.width / r.width);
+  e.preventDefault();
+}, { passive: false });
+window.addEventListener("keydown", (e) => { keys[e.key] = true; });
+window.addEventListener("keyup", (e) => { keys[e.key] = false; });
+cv.addEventListener("click", () => { if (over) reset(); });
+
+let tick = 0;
+function frame() {
+  tick++;
+  if (!over) {
+    if (keys["ArrowLeft"]) player.x -= player.speed;
+    if (keys["ArrowRight"]) player.x += player.speed;
+    player.x = Math.max(player.w / 2, Math.min(cv.width - player.w / 2, player.x));
+
+    if (tick % 40 === 0) spawnRow();
+    for (const b of blocks) b.y += b.v;
+    blocks = blocks.filter((b) => b.y < cv.height + 30);
+
+    for (const b of blocks) {
+      const hit = Math.abs(b.x + b.w / 2 - player.x) < (b.w + player.w) / 2 - 6 &&
+                  b.y < player.y + player.h && b.y + b.h > player.y;
+      if (hit) over = true;
+    }
+    if (tick % 6 === 0) {
+      score++;
+      scoreEl.textContent = String(score);
+    }
+  }
+
+  cx.clearRect(0, 0, cv.width, cv.height);
+  cx.fillStyle = "#22d3ee";
+  cx.fillRect(player.x - player.w / 2, player.y, player.w, player.h);
+  cx.fillStyle = "#c41c83";
+  for (const b of blocks) cx.fillRect(b.x, b.y, b.w, b.h);
+
+  if (over) {
+    cx.fillStyle = "rgba(0,0,0,0.6)";
+    cx.fillRect(0, 0, cv.width, cv.height);
+    cx.fillStyle = "#fff";
+    cx.font = "bold 30px system-ui, sans-serif";
+    cx.textAlign = "center";
+    cx.fillText("GAME OVER", cv.width / 2, cv.height / 2 - 10);
+    cx.font = "18px system-ui, sans-serif";
+    cx.fillText("score " + score + " — click to retry", cv.width / 2, cv.height / 2 + 24);
+  }
+  requestAnimationFrame(frame);
+}
+frame();
+</script>
+</body>
+</html>
